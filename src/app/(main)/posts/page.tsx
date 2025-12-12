@@ -1,3 +1,4 @@
+'use client';
 import { PageHeader } from "@/components/shared/page-header";
 import { PostsTable } from "@/components/posts/posts-table";
 import { Button } from "@/components/ui/button";
@@ -5,14 +6,64 @@ import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 import { placeholderPosts } from "@/lib/placeholder-data";
 import type { Post } from "@/lib/types";
+import { useEffect, useState } from "react";
 
-async function getPosts(): Promise<Post[]> {
-  return new Promise(resolve => setTimeout(() => resolve(placeholderPosts), 300));
+function getPosts(): Post[] {
+  if (typeof window === 'undefined') {
+    return placeholderPosts;
+  }
+
+  const allPosts = [...placeholderPosts];
+  const seenIds = new Set(allPosts.map(p => p.id));
+
+  for (let i = 0; i < sessionStorage.length; i++) {
+    const key = sessionStorage.key(i);
+    if (key && key.startsWith('post-new-')) {
+      const postData = sessionStorage.getItem(key);
+      if (postData) {
+        try {
+          const post = JSON.parse(postData) as Post;
+          if (!seenIds.has(post.id)) {
+            allPosts.push(post);
+            seenIds.add(post.id);
+          }
+        } catch (e) {
+          console.error(`Could not parse post from sessionStorage: ${key}`, e);
+        }
+      }
+    }
+  }
+
+  const storedPostsData = sessionStorage.getItem('posts');
+  if (storedPostsData) {
+      const storedPosts = JSON.parse(storedPostsData) as Post[];
+      storedPosts.forEach(post => {
+          if (!seenIds.has(post.id)) {
+              allPosts.push(post);
+              seenIds.add(post.id);
+          } else {
+            // replace placeholder with stored post
+            const index = allPosts.findIndex(p => p.id === post.id);
+            if (index !== -1) {
+              allPosts[index] = post;
+            }
+          }
+      });
+  }
+
+
+  allPosts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+  return allPosts;
 }
 
-export default async function PostsPage() {
-  const posts = await getPosts();
-  
+export default function PostsPage() {
+  const [posts, setPosts] = useState<Post[]>([]);
+
+  useEffect(() => {
+    setPosts(getPosts());
+  }, []);
+
   return (
     <div className="space-y-6">
       <PageHeader

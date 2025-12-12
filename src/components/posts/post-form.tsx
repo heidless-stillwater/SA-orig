@@ -71,15 +71,40 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        console.log('Saving post:', post);
+        
+        const completePost: Post = {
+            id: postId,
+            createdAt: new Date().toISOString(),
+            ...post,
+            title: post?.title || 'Untitled Post',
+            content: post?.content || '',
+            heroImage: post?.heroImage || { src: '', alt: '', aiHint: '' },
+            status: post?.status || 'draft',
+            updatedAt: new Date().toISOString(),
+        };
+
+        if (postId.startsWith('new-')) {
+            sessionStorage.setItem(`post-${postId}`, JSON.stringify(completePost));
+        } else {
+            // This is where you would save to a database for existing posts.
+            // For now we'll update session storage for demo purposes.
+            let posts = JSON.parse(sessionStorage.getItem('posts') || '[]');
+            const postIndex = posts.findIndex((p: Post) => p.id === postId);
+            if (postIndex > -1) {
+                posts[postIndex] = completePost;
+            } else {
+                posts.push(completePost);
+            }
+            sessionStorage.setItem('posts', JSON.stringify(posts));
+        }
+
         toast({
             title: 'Post Saved!',
             description: `Your post "${post?.title}" has been saved.`,
         });
-        if (postId.startsWith('new-')) {
-             sessionStorage.removeItem(`post-${postId}`);
-        }
+        
         router.push('/posts');
+        router.refresh(); // Refresh the page to show the new post
     };
 
     if (!post) {
