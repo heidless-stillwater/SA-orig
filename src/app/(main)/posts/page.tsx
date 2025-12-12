@@ -16,24 +16,6 @@ function getPosts(): Post[] {
   const allPosts = [...placeholderPosts];
   const seenIds = new Set(allPosts.map(p => p.id));
 
-  for (let i = 0; i < sessionStorage.length; i++) {
-    const key = sessionStorage.key(i);
-    if (key && key.startsWith('post-new-')) {
-      const postData = sessionStorage.getItem(key);
-      if (postData) {
-        try {
-          const post = JSON.parse(postData) as Post;
-          if (!seenIds.has(post.id)) {
-            allPosts.push(post);
-            seenIds.add(post.id);
-          }
-        } catch (e) {
-          console.error(`Could not parse post from sessionStorage: ${key}`, e);
-        }
-      }
-    }
-  }
-
   const storedPostsData = sessionStorage.getItem('posts');
   if (storedPostsData) {
       const storedPosts = JSON.parse(storedPostsData) as Post[];
@@ -51,6 +33,24 @@ function getPosts(): Post[] {
       });
   }
 
+  // Legacy support for 'post-new-*' keys
+  for (let i = 0; i < sessionStorage.length; i++) {
+    const key = sessionStorage.key(i);
+    if (key && key.startsWith('post-new-')) {
+      const postData = sessionStorage.getItem(key);
+      if (postData) {
+        try {
+          const post = JSON.parse(postData) as Post;
+          if (!seenIds.has(post.id)) {
+            allPosts.push(post);
+            seenIds.add(post.id);
+          }
+        } catch (e) {
+          console.error(`Could not parse post from sessionStorage: ${key}`, e);
+        }
+      }
+    }
+  }
 
   allPosts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 

@@ -5,23 +5,51 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { generateBlogTopics } from "@/ai/flows/generate-blog-topics";
-import { generateBlogPostFromTopic } from "@/ai/flows/generate-blog-post-from-topic";
+import { generateBlogPostFromTopic, type GenerateBlogPostFromTopicOutput } from "@/ai/flows/generate-blog-post-from-topic";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Wand2, RefreshCw } from "lucide-react";
 import { LoadingGears } from "@/components/shared/loading-gears";
 import { ScheduleForm } from "./schedule-form";
+import type { Media, Post } from "@/lib/types";
 
 async function generateTopicsAction() {
   return await generateBlogTopics();
 }
 
-async function generatePostAction(topic: string) {
-    const newPost = await generateBlogPostFromTopic(topic);
+async function generatePostAction(topic: string): Promise<string> {
+    const newPostData = await generateBlogPostFromTopic(topic);
     const mockId = `new-${Date.now()}`;
+    const newPost: Post = {
+        id: mockId,
+        title: newPostData.title,
+        content: newPostData.content,
+        heroImage: {
+            src: newPostData.heroImage,
+            alt: `Hero image for ${newPostData.title}`,
+            aiHint: topic,
+        },
+        status: 'draft',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+    };
+    
     if (typeof window !== 'undefined') {
-        sessionStorage.setItem(`post-${mockId}`, JSON.stringify({ ...newPost, status: 'draft'}));
+        sessionStorage.setItem(`post-${mockId}`, JSON.stringify(newPost));
+
+        // Save hero image to media library
+        const mediaLibrary: Media[] = JSON.parse(sessionStorage.getItem('media') || '[]');
+        const newMedia: Media = {
+            id: `media-${Date.now()}`,
+            name: `${topic.split(' ').slice(0, 3).join('_')}_hero.png`,
+            url: newPostData.heroImage,
+            type: 'image',
+            size: 1024 * 1024, // Mock size
+            uploadedAt: new Date().toISOString(),
+        };
+        mediaLibrary.unshift(newMedia);
+        sessionStorage.setItem('media', JSON.stringify(mediaLibrary));
     }
     return mockId;
 }

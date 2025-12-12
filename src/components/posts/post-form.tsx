@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Upload } from 'lucide-react';
+import { PostPreviewModal } from './post-preview-modal';
 
 interface PostFormProps {
     post: Post | null;
@@ -29,18 +30,9 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
             const storedPostData = sessionStorage.getItem(`post-${postId}`);
             if (storedPostData) {
                 const parsedData = JSON.parse(storedPostData);
-                setPost({
-                    title: parsedData.title,
-                    content: parsedData.content,
-                    heroImage: {
-                        src: parsedData.heroImage,
-                        alt: 'AI generated hero image',
-                        aiHint: 'ai generated'
-                    },
-                    status: 'draft'
-                });
+                setPost(parsedData);
             } else {
-                setPost({ title: '', content: '', status: 'draft' });
+                setPost({ title: '', content: '', status: 'draft', heroImage: { src: '', alt: '', aiHint: ''} });
             }
         } else {
             setPost(initialPost);
@@ -74,33 +66,33 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
         
         const completePost: Post = {
             id: postId,
-            createdAt: new Date().toISOString(),
+            createdAt: post?.createdAt || new Date().toISOString(),
             ...post,
             title: post?.title || 'Untitled Post',
             content: post?.content || '',
-            heroImage: post?.heroImage || { src: '', alt: '', aiHint: '' },
+            heroImage: post?.heroImage || { src: 'https://picsum.photos/seed/placeholder/800/400', alt: 'placeholder', aiHint: 'placeholder' },
             status: post?.status || 'draft',
             updatedAt: new Date().toISOString(),
         };
 
         if (postId.startsWith('new-')) {
-            sessionStorage.setItem(`post-${postId}`, JSON.stringify(completePost));
-        } else {
-            // This is where you would save to a database for existing posts.
-            // For now we'll update session storage for demo purposes.
-            let posts = JSON.parse(sessionStorage.getItem('posts') || '[]');
-            const postIndex = posts.findIndex((p: Post) => p.id === postId);
-            if (postIndex > -1) {
-                posts[postIndex] = completePost;
-            } else {
-                posts.push(completePost);
-            }
-            sessionStorage.setItem('posts', JSON.stringify(posts));
+             sessionStorage.setItem(`post-${postId}`, JSON.stringify(completePost));
         }
+
+        // Add or update post in the main 'posts' list in sessionStorage
+        let posts: Post[] = JSON.parse(sessionStorage.getItem('posts') || '[]');
+        const postIndex = posts.findIndex((p: Post) => p.id === postId);
+
+        if (postIndex > -1) {
+            posts[postIndex] = completePost;
+        } else {
+            posts.push(completePost);
+        }
+        sessionStorage.setItem('posts', JSON.stringify(posts));
 
         toast({
             title: 'Post Saved!',
-            description: `Your post "${post?.title}" has been saved.`,
+            description: `Your post "${completePost.title}" has been saved.`,
         });
         
         router.push('/posts');
@@ -109,6 +101,16 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
 
     if (!post) {
         return <div>Loading post editor...</div>;
+    }
+    
+    const previewPost : Post = {
+        id: postId,
+        createdAt: post.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        title: post.title || 'Untitled Preview',
+        content: post.content || 'No content yet.',
+        heroImage: post.heroImage || { src: 'https://picsum.photos/seed/placeholder/800/400', alt: 'placeholder', aiHint: 'placeholder' },
+        status: post.status || 'draft',
     }
 
     return (
@@ -144,7 +146,7 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
                 <div className="lg:col-span-1 space-y-6">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Status</CardTitle>
+                            <CardTitle>Publishing</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <RadioGroup
@@ -201,6 +203,9 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
                 </div>
             </div>
             <div className="flex justify-end gap-2">
+                <PostPreviewModal post={previewPost}>
+                    <Button variant="outline" type="button">Preview</Button>
+                </PostPreviewModal>
                 <Button variant="outline" type="button" onClick={() => router.back()}>Cancel</Button>
                 <Button type="submit">Save Post</Button>
             </div>

@@ -9,9 +9,27 @@ function getPosts(): Post[] {
   if (typeof window === 'undefined') {
     return placeholderPosts;
   }
+  
   const allPosts = [...placeholderPosts];
   const seenIds = new Set(allPosts.map(p => p.id));
+  
+  const storedPostsData = sessionStorage.getItem('posts');
+  if (storedPostsData) {
+      const storedPosts = JSON.parse(storedPostsData) as Post[];
+      storedPosts.forEach(post => {
+          if (!seenIds.has(post.id)) {
+              allPosts.push(post);
+              seenIds.add(post.id);
+          } else {
+            const index = allPosts.findIndex(p => p.id === post.id);
+            if (index !== -1) {
+              allPosts[index] = post;
+            }
+          }
+      });
+  }
 
+  // Legacy support for 'post-new-*' keys
   for (let i = 0; i < sessionStorage.length; i++) {
     const key = sessionStorage.key(i);
     if (key && key.startsWith('post-new-')) {
@@ -28,22 +46,6 @@ function getPosts(): Post[] {
         }
       }
     }
-  }
-  
-  const storedPostsData = sessionStorage.getItem('posts');
-  if (storedPostsData) {
-      const storedPosts = JSON.parse(storedPostsData) as Post[];
-      storedPosts.forEach(post => {
-          if (!seenIds.has(post.id)) {
-              allPosts.push(post);
-              seenIds.add(post.id);
-          } else {
-            const index = allPosts.findIndex(p => p.id === post.id);
-            if (index !== -1) {
-              allPosts[index] = post;
-            }
-          }
-      });
   }
 
 

@@ -12,6 +12,17 @@ function MarkdownContent({ content }: { content: string }) {
         if (line.startsWith('# ')) {
              return <h1 key={index} className="font-headline text-4xl font-bold mt-10 mb-6 border-b pb-2">{line.replace('# ', '')}</h1>
         }
+        // Handle markdown images: ![alt text](url)
+        const imageRegex = /!\[(.*?)\]\((.*?)\)/;
+        const imageMatch = line.match(imageRegex);
+        if (imageMatch) {
+            const [, alt, src] = imageMatch;
+            return (
+                <div key={index} className="relative aspect-video my-6">
+                    <Image src={src} alt={alt} fill className="object-contain rounded-lg border" />
+                </div>
+            )
+        }
         if (line.trim() === '') {
             return null;
         }

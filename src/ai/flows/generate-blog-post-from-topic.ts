@@ -16,7 +16,7 @@ export type GenerateBlogPostFromTopicInput = z.infer<typeof GenerateBlogPostFrom
 
 const GenerateBlogPostFromTopicOutputSchema = z.object({
   title: z.string().describe('The title of the generated blog post.'),
-  content: z.string().describe('The full content of the generated blog post, including embedded images.'),
+  content: z.string().describe('The full content of the generated blog post, in Markdown format. It should be approximately 1000 words and include one relevant image embedded in the text.'),
   heroImage: z.string().describe('The data URI of the generated hero image.'),
 });
 export type GenerateBlogPostFromTopicOutput = z.infer<typeof GenerateBlogPostFromTopicOutputSchema>;
@@ -31,31 +31,33 @@ const generateBlogPostPrompt = ai.definePrompt({
   output: {schema: GenerateBlogPostFromTopicOutputSchema},
   prompt: `You are an expert blog post writer specializing in steampunk themes.  
 
-  Generate a 1000 word blog post about the following topic.  The blog post should contain a title, content and hero image.
-  Pepper the text with relevant images - max 1.
+  Generate a 1000 word blog post about the following topic.  The blog post should contain a title and content.
+  Pepper the text with one relevant image embedded in the content using Markdown format (e.g., ![Alt text](URL)). Use a placeholder image URL from https://picsum.photos/seed/{a-relevant-keyword}/600/400.
 
   Topic: {{{input}}}
   `,
 });
 
-const generateHeroImage = ai.defineFlow(
+const generateHeroImageFlow = ai.defineFlow(
   {
-    name: 'generateHeroImage',
-    inputSchema: GenerateBlogPostFromTopicInputSchema,
+    name: 'generateHeroImageFlow',
+    inputSchema: z.string(),
     outputSchema: z.string(),
   },
   async (topic) => {
     const { media } = await ai.generate({
-      model: 'googleai/imagen-4.0-fast-generate-001',
+      model: googleAI.model('imagen-4.0-fast-generate-001'),
       prompt: `Generate a steampunk-themed hero image related to the topic: ${topic}`,
     });
 
     if (!media) {
-      return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w+n9AADGgAT8alYxAAAAAElFTkSuQmCC'; // Placeholder image
+      // Return a placeholder if image generation fails
+      return 'https://picsum.photos/seed/placeholder/800/400';
     }
     return media.url;
   }
 );
+
 
 const generateBlogPostFromTopicFlow = ai.defineFlow(
   {
@@ -64,8 +66,12 @@ const generateBlogPostFromTopicFlow = ai.defineFlow(
     outputSchema: GenerateBlogPostFromTopicOutputSchema,
   },
   async topic => {
-    const heroImage = await generateHeroImage(topic);
-    const { output } = await generateBlogPostPrompt(topic);
+    // Generate hero image and blog post content in parallel
+    const [heroImage, { output }] = await Promise.all([
+      generateHeroImageFlow(topic),
+      generateBlogPostPrompt(topic)
+    ]);
+    
     return {
       title: output?.title ?? 'Default Title',
       content: output?.content ?? 'Default Content',
