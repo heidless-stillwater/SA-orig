@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Post } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,6 +22,7 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
     const [post, setPost] = useState<Partial<Post> | null>(null);
     const router = useRouter();
     const { toast } = useToast();
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (postId.startsWith('new-')) {
@@ -45,6 +46,28 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
             setPost(initialPost);
         }
     }, [initialPost, postId]);
+
+    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setPost(prevPost => ({
+                    ...prevPost,
+                    heroImage: {
+                        src: reader.result as string,
+                        alt: file.name,
+                        aiHint: 'uploaded'
+                    }
+                }));
+                toast({
+                    title: 'Image Uploaded',
+                    description: 'The hero image has been updated.',
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -120,7 +143,7 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
                             <CardDescription>Upload a new image or use the existing one.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                             {post.heroImage && (
+                             {post.heroImage && post.heroImage.src && (
                                 <div className="relative aspect-video w-full">
                                     <Image
                                         src={post.heroImage.src}
@@ -132,7 +155,19 @@ export function PostForm({ post: initialPost, postId }: PostFormProps) {
                                     />
                                 </div>
                              )}
-                            <Button variant="outline" className="w-full" type="button">
+                            <Input
+                                type="file"
+                                ref={fileInputRef}
+                                className="hidden"
+                                onChange={handleImageUpload}
+                                accept="image/*"
+                            />
+                            <Button
+                                variant="outline"
+                                className="w-full"
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                            >
                                 <Upload className="mr-2 h-4 w-4" />
                                 Upload Image
                             </Button>
